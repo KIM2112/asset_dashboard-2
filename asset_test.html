@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>올해 목표 달성률 중심의 전체 자산 대시보드</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="pb-24 max-w-md mx-auto bg-slate-50 min-h-screen relative shadow-xl border-x border-slate-200">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 px-4 flex justify-between items-center h-14">
+        <h1 class="text-lg font-bold text-slate-800">🎯 자산 마일스톤</h1>
+        <div class="text-xs bg-emerald-50 text-emerald-700 font-medium px-2 py-1 rounded-full border border-emerald-200">
+            2026년 목표 모드
+        </div>
+    </header>
+
+    <div id="dashboard-tab" class="tab-content active p-4 space-y-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center text-center">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">올해 목표 달성률</span>
+            
+            <div class="relative w-52 h-32 flex items-center justify-center mb-2">
+                <canvas id="gaugeChart"></canvas>
+                <div class="absolute bottom-0 inset-x-0 flex flex-col items-center justify-end h-full pb-1">
+                    <span id="txt-achievement-rate" class="text-3xl font-extrabold text-slate-800">0%</span>
+                </div>
+            </div>
+
+            <div class="w-full bg-slate-50 rounded-xl p-3 mt-1 space-y-1">
+                <div class="flex justify-between text-xs text-slate-500">
+                    <span>현재 목표용 순자산</span>
+                    <span>목표 금액</span>
+                </div>
+                <div class="flex justify-between items-baseline">
+                    <span id="txt-current-networth" class="text-lg font-bold text-slate-800">0원</span>
+                    <span id="txt-target-amount" class="text-sm font-semibold text-slate-500">180,000,000원</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                <span class="text-xs text-slate-400 block mb-1">목표까지 남은 금액</span>
+                <span id="txt-remaining-amount" class="text-base font-bold text-rose-600">0원</span>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                <span class="text-xs text-slate-400 block mb-1">연말까지 매주 필요액</span>
+                <span id="txt-weekly-required" class="text-base font-bold text-indigo-600">0원</span>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                <span class="text-xs text-slate-400 block mb-1">이번 주 변화액</span>
+                <span id="txt-weekly-delta" class="text-base font-bold text-slate-700">0원</span>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                <span class="text-xs text-slate-400 block mb-1">최근 4주 평균 증가액</span>
+                <span id="txt-avg-delta" class="text-base font-bold text-slate-700">0원</span>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <h3 class="text-sm font-bold text-slate-800">목표용 자산 구성 비중</h3>
+            <div class="relative w-full h-44 flex items-center justify-center">
+                <canvas id="donutChart"></canvas>
+            </div>
+            <div id="loan-summary-box" class="flex justify-between items-center p-3 bg-rose-50/50 rounded-xl border border-rose-100 text-xs">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2.5 h-2.5 bg-rose-500 rounded-sm"></span>
+                    <span class="font-medium text-slate-600">차감 항목 (대출 총액)</span>
+                </div>
+                <span id="txt-loan-amount" class="font-bold text-rose-700">0원</span>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">전체 자산 참고 (부동산 포함)</h3>
+                <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700">목표 제외 자산</span>
+            </div>
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs text-slate-400">
+                    <span>참고 자산: 부동산 가치</span>
+                    <span id="txt-re-val">0원</span>
+                </div>
+                <div class="h-[1px] bg-slate-800 my-2"></div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm font-medium text-slate-200">전체 참고 순자산</span>
+                    <span id="txt-total-networth" class="text-xl font-extrabold text-amber-400">0원</span>
+                </div>
+            </div>
+        </div>
+        
+        <div id="latest-memo-box" class="bg-amber-50 border border-amber-100 p-3 rounded-xl hidden">
+            <span class="text-[11px] font-bold text-amber-800 block mb-1">최근 기록 메모</span>
+            <p id="txt-latest-memo" class="text-xs text-slate-600 leading-relaxed"></p>
+        </div>
+    </div>
+
+
+    <div id="input-tab" class="tab-content p-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div class="border-b border-slate-100 pb-2">
+                <h2 class="text-base font-bold text-slate-800">주간 자산 데이터 입력</h2>
+                <p class="text-xs text-slate-400 mt-0.5">매주 변화하는 자산 잔액을 입력하세요.</p>
+            </div>
+
+            <form id="asset-form" class="space-y-3.5" onsubmit="saveEntry(event)">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">기준 날짜</label>
+                    <input type="date" id="input-date" required class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">현금 (원)</label>
+                        <input type="number" id="input-cash" min="0" placeholder="0" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">주식 (원)</label>
+                        <input type="number" id="input-stock" min="0" placeholder="0" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">연금 (원)</label>
+                        <input type="number" id="input-pension" min="0" placeholder="0" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">금 (원)</label>
+                        <input type="number" id="input-gold" min="0" placeholder="0" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="h-[1px] bg-slate-100 my-1"></div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-rose-500 mb-1">대출 총액 (차감 항목, 원)</label>
+                    <input type="number" id="input-loan" min="0" placeholder="0" class="w-full border border-rose-200 bg-rose-50/20 rounded-lg p-2.5 text-sm focus:outline-none focus:border-rose-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">부동산 참고 가치 (원)</label>
+                    <input type="number" id="input-realestate" min="0" placeholder="0" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                    <span class="text-[10px] text-slate-400 block mt-0.5">* 올해 목표 달성률 계산에서는 제외됩니다.</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">메모 (변동 사유)</label>
+                    <input type="text" id="input-memo" placeholder="예: 상여금 입금, 주식 하락 등" class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <button type="submit" class="w-full bg-slate-800 text-white rounded-xl p-3 text-sm font-bold shadow-md hover:bg-slate-900 transition-colors active:scale-[0.99] mt-2">
+                    데이터 저장 및 대시보드 반영
+                </button>
+            </form>
+        </div>
+        
+        <div class="mt-4 bg-white p-4 rounded-2xl border border-slate-100">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-xs font-bold text-slate-600">입력 이력</h3>
+                <button onclick="clearAllData()" class="text-[10px] text-slate-400 underline hover:text-rose-500">전체 데이터 초기화</button>
+            </div>
+            <div id="history-list" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs">
+                </div>
+        </div>
+    </div>
+
+
+    <div id="trends-tab" class="tab-content p-4 space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+            <div>
+                <h3 class="text-sm font-bold text-slate-800">주차별 목표용 순자산 추이</h3>
+                <p class="text-[11px] text-slate-400">붉은 실선은 올해 목표선(1억 8천만 원)입니다.</p>
+            </div>
+            <div class="relative w-full h-48">
+                <canvas id="networthTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+            <h3 class="text-sm font-bold text-slate-800">자산군별 변화 추이</h3>
+            <div class="relative w-full h-48">
+                <canvas id="assetsTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+            <h3 class="text-sm font-bold text-slate-800">대출 규모 추이</h3>
+            <div class="relative w-full h-36">
+                <canvas id="loanTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+            <h3 class="text-sm font-bold text-slate-800">부동산 참고 가치 추이</h3>
+            <div class="relative w-full h-36">
+                <canvas id="reTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+    <nav class="fixed bottom-0 max-w-md mx-auto inset-x-0 bg-white border-t border-slate-200 h-16 flex justify-around items-center z-50 px-2 shadow-inner">
+        <button onclick="switchTab('dashboard')" id="btn-tab-dashboard" class="flex flex-col items-center justify-center w-20 h-full text-slate-400 space-y-1">
+            <span class="text-xl">📊</span>
+            <span class="text-[11px] font-semibold">대시보드</span>
+        </button>
+        <button onclick="switchTab('input')" id="btn-tab-input" class="flex flex-col items-center justify-center w-20 h-full text-slate-400 space-y-1">
+            <span class="text-xl">✍️</span>
+            <span class="text-[11px] font-semibold">주간 입력</span>
+        </button>
+        <button onclick="switchTab('trends')" id="btn-tab-trends" class="flex flex-col items-center justify-center w-20 h-full text-slate-400 space-y-1">
+            <span class="text-xl">📈</span>
+            <span class="text-[11px] font-semibold">추이</span>
+        </button>
+    </nav>
+
+
+    <script>
+        const TARGET_AMOUNT = 180000000; // 목표액 1억 8천만 원 고정
+        let assetData = [];
+
+        // 초기 테스트용 주간 가상 샘플 데이터 로드
+        const mockData = [
+            { id: "1", date: "2026-05-10", cash: 20000000, stock: 45000000, pension: 15000000, gold: 5000000, loan: 10000000, realEstate: 350000000, memo: "자산 관리 시작" },
+            { id: "2", date: "2026-05-17", cash: 21500000, stock: 47000000, pension: 15000000, gold: 5100000, loan: 10000000, realEstate: 350000000, memo: "주식 일부 상승" },
+            { id: "3", date: "2026-05-24", cash: 21000000, stock: 52000000, pension: 15500000, gold: 4900000, loan: 9500000, realEstate: 350000000, memo: "대출 일부 상환" },
+            { id: "4", date: "2026-05-31", cash: 25000000, stock: 51000000, pension: 16000000, gold: 5300000, loan: 9500000, realEstate: 355000000, memo: "5월 급여 및 상여금 입금" },
+            { id: "5", date: "2026-06-07", cash: 24200000, stock: 56000000, pension: 16000000, gold: 5500000, loan: 8000000, realEstate: 355000000, memo: "보너스로 대출 추가 상환" },
+            { id: "6", date: "2026-06-14", cash: 26000000, stock: 58500000, pension: 16500000, gold: 5600000, loan: 8000000, realEstate: 360000000, memo: "주식 최고가 경신 및 금값 상승" }
+        ];
+
+        let gChart, dChart, ntChart, asChart, lnChart, reChart;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const stored = localStorage.getItem('milestone_asset_data');
+            if (stored) {
+                assetData = JSON.parse(stored);
+            } else {
+                assetData = [...mockData];
+                localStorage.setItem('milestone_asset_data', JSON.stringify(assetData));
+            }
+
+            sortData();
+            document.getElementById('input-date').value = new Date().toISOString().substring(0, 10);
+            switchTab('dashboard');
+            renderHistoryList();
+        });
+
+        function sortData() {
+            assetData.sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
+        // 탭 전환 엔진
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+
+            const tabs = ['dashboard', 'input', 'trends'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`btn-tab-${t}`);
+                if (t === tabName) {
+                    btn.classList.remove('text-slate-400');
+                    btn.classList.add('text-indigo-600');
+                } else {
+                    btn.classList.remove('text-indigo-600');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            if (tabName === 'dashboard') {
+                calculateAndRenderDashboard();
+            } else if (tabName === 'trends') {
+                renderTrends();
+            }
+        }
+
+        function formatKRW(number) {
+            return new Intl.NumberFormat('ko-KR').format(number) + '원';
+        }
+
+        // 대시보드 계산 연산 비즈니스 로직
+        function calculateAndRenderDashboard() {
+            if (assetData.length === 0) {
+                alert("입력된 데이터가 없습니다. 주간 입력 탭에서 데이터를 먼저 추가해주세요.");
+                switchTab('input');
+                return;
+            }
+
+            const latest = assetData[assetData.length - 1];
+            
+            // 목표 순자산 계산식 공식 대입
+            const goalNetworth = latest.cash + latest.stock + latest.pension + latest.gold - latest.loan;
+            const achievementRate = Math.round((goalNetworth / TARGET_AMOUNT) * 100);
+            const remaining = Math.max(0, TARGET_AMOUNT - goalNetworth);
+
+            // 잔여 주차 및 필요 저축량 계산
+            const now = new Date();
+            const endOfYear = new Date(now.getFullYear(), 11, 31);
+            const diffTime = Math.max(0, endOfYear - now);
+            const remainingWeeks = Math.ceil(diffTime / (1000 * 60 * 60 * 24 * 7)) || 1;
+            const weeklyRequired = Math.round(remaining / remainingWeeks);
+
+            // 주간 증감 변동액 연산
+            let weeklyDelta = 0;
+            if (assetData.length > 1) {
+                const prev = assetData[assetData.length - 2];
+                const prevNetworth = prev.cash + prev.stock + prev.pension + prev.gold - prev.loan;
+                weeklyDelta = goalNetworth - prevNetworth;
+            }
+
+            // 최근 최대 4주간 평균 증감율 연산
+            let avgDelta = 0;
+            if (assetData.length > 1) {
+                let deltas = [];
+                const loops = Math.min(4, assetData.length - 1);
+                for(let i = 0; i < loops; i++) {
+                    const currIdx = assetData.length - 1 - i;
+                    const prevIdx = currIdx - 1;
+                    const cNet = assetData[currIdx].cash + assetData[currIdx].stock + assetData[currIdx].pension + assetData[currIdx].gold - assetData[currIdx].loan;
+                    const pNet = assetData[prevIdx].cash + assetData[prevIdx].stock + assetData[prevIdx].pension + assetData[prevIdx].gold - assetData[prevIdx].loan;
+                    deltas.push(cNet - pNet);
+                }
+                avgDelta = Math.round(deltas.reduce((sum, val) => sum + val, 0) / deltas.length);
+            }
+
+            const totalNetworth = goalNetworth + latest.realEstate;
+
+            // DOM UI 업데이트
+            document.getElementById('txt-achievement-rate').innerText = `${achievementRate}%`;
+            document.getElementById('txt-current-networth').innerText = formatKRW(goalNetworth);
+            document.getElementById('txt-remaining-amount').innerText = formatKRW(remaining);
+            document.getElementById('txt-weekly-required').innerText = formatKRW(weeklyRequired);
+            
+            const deltaEl = document.getElementById('txt-weekly-delta');
+            deltaEl.innerText = (weeklyDelta >= 0 ? '+' : '') + formatKRW(weeklyDelta);
+            deltaEl.className = `text-base font-bold ${weeklyDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+
+            const avgDeltaEl = document.getElementById('txt-avg-delta');
+            avgDeltaEl.innerText = (avgDelta >= 0 ? '+' : '') + formatKRW(avgDelta);
+            avgDeltaEl.className = `text-base font-bold ${avgDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+
+            document.getElementById('txt-loan-amount').innerText = formatKRW(latest.loan);
+            document.getElementById('txt-re-val').innerText = formatKRW(latest.realEstate);
+            document.getElementById('txt-total-networth').innerText = formatKRW(totalNetworth);
+
+            const memoBox = document.getElementById('latest-memo-box');
+            if (latest.memo && latest.memo.trim() !== "") {
+                memoBox.classList.remove('hidden');
+                document.getElementById('txt-latest-memo').innerText = `"${latest.memo}" (${latest.date})`;
+            } else {
+                memoBox.classList.add('hidden');
+            }
+
+            initOrUpdateGauge(achievementRate);
+            initOrUpdateDonut(latest);
+        }
+
+        // 상단 반원 게이지 렌더링
+        function initOrUpdateGauge(rate) {
+            const ctx = document.getElementById('gaugeChart').getContext('2d');
+            const fillValue = Math.min(rate, 100);
+            const remainValue = 100 - fillValue;
+
+            if (gChart) {
+                gChart.data.datasets[0].data = [fillValue, remainValue];
+                gChart.update();
+                return;
+            }
+
+            gChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [fillValue, remainValue],
+                        backgroundColor: ['#10b981', '#e2e8f0'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    rotation: -90,
+                    circumference: 180,
+                    cutout: '80%',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        }
+
+        // 중단 자산 구성 도넛 차트 렌더링
+        function initOrUpdateDonut(latest) {
+            const ctx = document.getElementById('donutChart').getContext('2d');
+            const dataVals = [latest.cash, latest.stock, latest.pension, latest.gold];
+            const labels = ['현금', '주식', '연금', '금'];
+
+            if (dChart) {
+                dChart.data.datasets[0].data = dataVals;
+                dChart.update();
+                return;
+            }
+
+            dChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataVals,
+                        backgroundColor: ['#60a5fa', '#f59e0b', '#a78bfa', '#f43f5e'],
+                        borderWidth: 2,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 데이터 저장 핸들러
+        function saveEntry(e) {
+            e.preventDefault();
+            
+            const date = document.getElementById('input-date').value;
+            const cash = Number(document.getElementById('input-cash').value) || 0;
+            const stock = Number(document.getElementById('input-stock').value) || 0;
+            const pension = Number(document.getElementById('input-pension').value) || 0;
+            const gold = Number(document.getElementById('input-gold').value) || 0;
+            const loan = Number(document.getElementById('input-loan').value) || 0;
+            const realEstate = Number(document.getElementById('input-realestate').value) || 0;
+            const memo = document.getElementById('input-memo').value || "";
+
+            const existingIndex = assetData.findIndex(item => item.date === date);
+            const newEntry = { id: Date.now().toString(), date, cash, stock, pension, gold, loan, realEstate, memo };
+
+            if (existingIndex > -1) {
+                if (confirm(`${date} 날짜의 데이터가 이미 존재합니다. 덮어쓰시겠습니까?`)) {
+                    assetData[existingIndex] = newEntry;
+                } else {
+                    return;
+                }
+            } else {
+                assetData.push(newEntry);
+            }
+
+            sortData();
+            localStorage.setItem('milestone_asset_data', JSON.stringify(assetData));
+            
+            // 입력 폼 클리어
+            document.getElementById('input-cash').value = '';
+            document.getElementById('input-stock').value = '';
+            document.getElementById('input-pension').value = '';
+            document.getElementById('input-gold').value = '';
+            document.getElementById('input-loan').value = '';
+            document.getElementById('input-realestate').value = '';
+            document.getElementById('input-memo').value = '';
+
+            renderHistoryList();
+            alert("자산 데이터가 정상 저장되었습니다.");
+            switchTab('dashboard');
+        }
+
+        function renderHistoryList() {
+            const listEl = document.getElementById('history-list');
+            listEl.innerHTML = "";
+            
+            const reversed = [...assetData].reverse();
+            reversed.forEach(item => {
+                const net = item.cash + item.stock + item.pension + item.gold - item.loan;
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center bg-slate-50 p-2.5 rounded-lg border border-slate-100";
+                div.innerHTML = `
+                    <div>
+                        <span class="font-bold text-slate-700 block">${item.date}</span>
+                        <span class="text-[10px] text-slate-400 block truncate max-w-[200px]">${item.memo || '메모 없음'}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-bold text-slate-800 block">${formatKRW(net)}</span>
+                        <span class="text-[10px] text-slate-400">부동산: ${Math.round(item.realEstate/100000000*10)/10}억</span>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function clearAllData() {
+            if (confirm("정말로 모든 기록 데이터를 초기화하시겠습니까? (샘플 데이터를 포함하여 전부 영구 삭제됩니다.)")) {
+                assetData = [];
+                localStorage.removeItem('milestone_asset_data');
+                renderHistoryList();
+                alert("모든 데이터가 초기화되었습니다.");
+            }
+        }
+
+        // 추이 탭 그래프 대시보드 빌더
+        function renderTrends() {
+            const labels = assetData.map(item => item.date.substring(5)); // MM-DD 포맷팅
+            
+            // 1. 목표용 순자산 선 그래프
+            const networthData = assetData.map(item => item.cash + item.stock + item.pension + item.gold - item.loan);
+            const targetLines = assetData.map(() => TARGET_AMOUNT);
+
+            if (ntChart) ntChart.destroy();
+            const ctx1 = document.getElementById('networthTrendChart').getContext('2d');
+            ntChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '목표용 순자산',
+                            data: networthData,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.05)',
+                            fill: true,
+                            tension: 0.1,
+                            borderWidth: 2.5
+                        },
+                        {
+                            label: '올해 목표선',
+                            data: targetLines,
+                            borderColor: '#ef4444',
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false,
+                            borderWidth: 1.5
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { font: { size: 9 } } }, x: { ticks: { font: { size: 9 } } } }
+                }
+            });
+
+            // 2. 자산군별 개별 그래프
+            if (asChart) asChart.destroy();
+            const ctx2 = document.getElementById('assetsTrendChart').getContext('2d');
+            asChart = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '현금', data: assetData.map(i => i.cash), borderColor: '#60a5fa', tension: 0.1, borderWidth: 1.5, pointRadius: 2 },
+                        { label: '주식', data: assetData.map(i => i.stock), borderColor: '#f59e0b', tension: 0.1, borderWidth: 1.5, pointRadius: 2 },
+                        { label: '연금', data: assetData.map(i => i.pension), borderColor: '#a78bfa', tension: 0.1, borderWidth: 1.5, pointRadius: 2 },
+                        { label: '금', data: assetData.map(i => i.gold), borderColor: '#f43f5e', tension: 0.1, borderWidth: 1.5, pointRadius: 2 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10 } } } },
+                    scales: { y: { ticks: { font: { size: 8 } } }, x: { ticks: { font: { size: 9 } } } }
+                }
+            });
+
+            // 3. 대출 잔액 추이 그래프
+            if (lnChart) lnChart.destroy();
+            const ctx3 = document.getElementById('loanTrendChart').getContext('2d');
+            lnChart = new Chart(ctx3, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '대출잔액',
+                        data: assetData.map(i => i.loan),
+                        borderColor: '#e11d48',
+                        backgroundColor: 'rgba(225, 29, 72, 0.05)',
+                        tension: 0.1,
+                        fill: true,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { font: { size: 8 } } }, x: { ticks: { font: { size: 9 } } } }
+                }
+            });
+
+            // 4. 부동산 참고 가치 추이 그래프
+            if (reChart) reChart.destroy();
+            const ctx4 = document.getElementById('reTrendChart').getContext('2d');
+            reChart = new Chart(ctx4, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '부동산가치',
+                        data: assetData.map(i => i.realEstate),
+                        borderColor: '#475569',
+                        tension: 0.1,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { font: { size: 8 } } }, x: { ticks: { font: { size: 9 } } } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
